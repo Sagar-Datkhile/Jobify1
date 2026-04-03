@@ -1,0 +1,165 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  RECRUITER
+  ADMIN
+}
+
+enum ApplicationStatus {
+  APPLIED
+  UNDER_REVIEW
+  SHORTLISTED
+  INTERVIEW
+  REJECTED
+  SELECTED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String
+  role          Role      @default(STUDENT)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  studentProfile  StudentProfile?
+  companyProfile  CompanyProfile?
+  resumes         Resume[]
+  applications    Application[]
+  jobs            Job[]           // jobs posted by recruiter
+  bookmarks       Bookmark[]
+  interviews      Interview[]
+  notifications   Notification[]
+}
+
+model StudentProfile {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio           String?
+  education     String?
+  experience    String?
+  githubLink    String?
+  linkedinLink  String?
+  skills        String[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model CompanyProfile {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName   String
+  logoUrl       String?
+  website       String?
+  description   String?   @db.Text
+  brandingTheme String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Job {
+  id             String    @id @default(cuid())
+  recruiterId    String
+  recruiter      User      @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  title          String
+  description    String    @db.Text
+  salaryRange    String?
+  location       String?
+  jobType        String?   // Full-time, Part-time, Contract
+  skillsRequired String[]
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  applications   Application[]
+  bookmarks      Bookmark[]
+}
+
+model Resume {
+  id            String    @id @default(cuid())
+  studentId     String
+  student       User      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fileUrl       String
+  fileName      String
+  parsedText    String?   @db.Text
+  tags          String[]
+  isDefault     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  applications  Application[]
+}
+
+model Application {
+  id            String             @id @default(cuid())
+  jobId         String
+  job           Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       User               @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  resumeId      String?
+  resume        Resume?            @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  status        ApplicationStatus  @default(APPLIED)
+  atsScore      Int?               // 0-100
+  appliedAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  timeline      ApplicationTimeline[]
+  interviews    Interview[]
+}
+
+model ApplicationTimeline {
+  id            String             @id @default(cuid())
+  applicationId String
+  application   Application        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  status        ApplicationStatus
+  note          String?
+  createdAt     DateTime           @default(now())
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, jobId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Interview {
+  id             String      @id @default(cuid())
+  applicationId  String
+  application    Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  candidateId    String
+  candidate      User        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  scheduledAt    DateTime
+  durationMins   Int         @default(60)
+  meetingLink    String?
+  status         String      @default("SCHEDULED") // SCHEDULED, COMPLETED, CANCELLED
+  createdAt      DateTime    @default(now())
+}
